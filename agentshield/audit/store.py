@@ -204,3 +204,52 @@ class AuditStore:
     def verify_session_chain(self, session_id: str) -> tuple[bool, str | None]:
         """Verify integrity of all audit events in a session."""
         return verify_event_chain(self.get_session_events(session_id))
+
+    def list_decisions(
+        self,
+        *,
+        session_id: str | None = None,
+        limit: int = 50,
+    ) -> list[DecisionRecord]:
+        """Return recent security decisions ordered newest first."""
+        stmt = (
+            select(security_decisions_table)
+            .order_by(security_decisions_table.c.decided_at.desc())
+            .limit(max(1, min(limit, 500)))
+        )
+        if session_id is not None:
+            stmt = stmt.where(security_decisions_table.c.session_id == session_id)
+        with self._connect() as conn:
+            rows = conn.execute(stmt).mappings()
+            return [
+                DecisionRecord(
+                    decision_id=str(row["decision_id"]),
+                    correlation_id=str(row["correlation_id"]),
+                    session_id=str(row["session_id"]),
+                    agent_id=str(row["agent_id"]),
+                    user_id=str(row["user_id"]),
+                    qualified_tool_id=str(row["qualified_tool_id"]),
+                    authorization=row["authorization"],
+                    disposition=row["disposition"],
+                    effective_permitted=bool(row["effective_permitted"]),
+                    policy_version=str(row["policy_version"]),
+                    rule_ids=list(row["rule_ids"]),
+                    reasons=list(row["reasons"]),
+                    argument_hash=str(row["argument_hash"]),
+                    transform_hashes=list(row["transform_hashes"]),
+                    approval_receipt_id=row["approval_receipt_id"],
+                    decided_at=_as_utc(row["decided_at"]),
+                )
+                for row in rows
+            ]
+
+    def list_session_ids(self, *, limit: int = 50) -> list[str]:
+        """Return distinct audit session IDs."""
+        stmt = (
+            select(audit_events_table.c.session_id)
+            .distinct()
+            .order_by(audit_events_table.c.session_id.asc())
+            .limit(max(1, min(limit, 500)))
+        )
+        with self._connect() as conn:
+            return [str(row[0]) for row in conn.execute(stmt).all()]

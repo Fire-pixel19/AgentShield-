@@ -1,17 +1,23 @@
-"""Independent Approval Service FastAPI app (APR-01, ADR-008)."""
+"""Independent Approval Service FastAPI app (APR-01, M5.1/M5.2, ADR-008)."""
 
 from __future__ import annotations
 
+import base64
+import os
 from typing import Literal
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import create_engine
 
+from agentshield import __version__
 from agentshield.approvals import (
     ApprovalError,
     ApprovalReceipt,
     ApprovalRequest,
     ApprovalService,
+    ApprovalStore,
     generate_ed25519_keypair,
 )
 from agentshield.approvals.service import public_key_to_b64
@@ -38,14 +44,23 @@ class ApproveBody(BaseModel):
     ttl_seconds: int = 300
 
 
+def _build_default_service() -> ApprovalService:
+    priv_b64 = os.environ.get("APPROVAL_PRIVATE_KEY_B64")
+    if priv_b64:
+        priv = Ed25519PrivateKey.from_private_bytes(base64.b64decode(priv_b64.encode("ascii")))
+    else:
+        priv, _ = generate_ed25519_keypair()
+
+    db_url = os.environ.get("APPROVAL_DATABASE_URL")
+    store = ApprovalStore(create_engine(db_url, pool_pre_ping=True)) if db_url else None
+    return ApprovalService(priv, store=store)
+
+
 def create_approval_app(service: ApprovalService | None = None) -> FastAPI:
     """Create the separate Approval Service FastAPI app."""
-    active_service = service
-    if active_service is None:
-        priv, _ = generate_ed25519_keypair()
-        active_service = ApprovalService(priv)
+    active_service = service if service is not None else _build_default_service()
 
-    app = FastAPI(title="AgentShield Approval Service", version="0.1.0")
+    app = FastAPI(title="AgentShield Approval Service", version=__version__)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

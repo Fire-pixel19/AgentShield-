@@ -23,10 +23,17 @@ class Settings(BaseSettings):
     policy_file_path: str = Field(default="policies/default.yaml")
 
     database_url: str | None = Field(default=None)
+    vault_database_url: str | None = Field(default=None)
+    approval_database_url: str | None = Field(default=None)
+    approval_public_key_b64: str | None = Field(default=None)
+    approval_private_key_b64: str | None = Field(default=None)
+    jwt_secret: str | None = Field(default=None)
+    vault_master_key: str | None = Field(default=None)
     knowledge_mcp_url: str = Field(default="http://localhost:8001/mcp")
     http_sink_url: str = Field(default="http://localhost:8002")
     mail_sink_url: str = Field(default="http://localhost:8003")
 
     model_provider: str = Field(default="fake")
+    gemini_api_key: str | None = Field(default=None)
     gemini_model_id: str = Field(default="gemini-3.8-flash")
     ollama_base_url: str = Field(default="http://localhost:11434")

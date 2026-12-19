@@ -47,6 +47,7 @@ ignore = [
 "tests/**" = ["S101", "S105", "S106"]
 "attack_lab/**" = ["S105", "S106"]
 "mcp_servers/knowledge/fixtures.py" = ["S105", "S106"]
+"apps/api/routes.py" = ["B008"]
 
 [tool.mypy]
 python_version = "3.12"
