@@ -1,6 +1,6 @@
 # AgentShield Security Model (v0 — Sprint 2)
 
-> **Status:** Draft | **Last verified:** Sprint 3 (`DOC-03`, 2026-12-19) | **Owner track:** D
+> **Status:** Draft | **Last verified:** M5.1 (2026-12-19) | **Owner track:** D
 
 ## Core Principle
 
@@ -12,7 +12,11 @@
 2. **Gateway -> MCP Servers (`mcp_net`):** Gateway strips agent tokens, injects only per-server credentials, validates arguments (`GW-02`), checks fingerprints (`REG-02`/`03`), and executes the exact validated object (`GW-03`).
 3. **MCP Responses -> Agent (`agentshield/inspection/`):** Treated as untrusted data. Validated for content type, size, and optional schema; normalized (NFKC, zero-width, tag, bidi stripped); flagged for base64/instruction signals; assigned `ACCEPT`, `RESTRICT`, `QUARANTINE`, or `REJECT`. Quarantined/rejected payloads are isolated and never delivered.
 4. **Outbound URLs (`SSRF-01`):** `validate_outbound_url` enforces `http`/`https` only, rejects userinfo, blocks private/loopback/link-local/metadata IPs, resolves once and pins IP, and re-validates every redirect hop.
-5. **Audit & Database (`db_net`):** `agentshield_gateway` has `INSERT`/`SELECT` only on `audit.audit_events` and `audit.security_decisions`. PostgreSQL triggers block `UPDATE`/`DELETE`, and the per-session SHA-256 hash chain detects privileged tampering.
+5. **Audit & Database (`db_net`, M5.1):** Least-privilege separation across 4 schemas and 4 roles:
+   - `agentshield_gateway`: `SELECT, INSERT` on `audit.audit_events`, `audit.security_decisions`, `audit.execution_events`, `security.quarantine_records`, and `approval.consumed_receipts` (no `UPDATE`/`DELETE`/`TRUNCATE`); `SELECT, INSERT, UPDATE` on `security.idempotency_records` (no `DELETE`). **No access** to `approval.approval_requests`, `approval.approval_receipts`, or `vault.vault_secrets`.
+   - `agentshield_approval`: `SELECT, INSERT, UPDATE` on `approval.approval_requests` (no `DELETE`), `SELECT, INSERT` on `approval.approval_receipts` (append-only trigger), `SELECT` on `approval.consumed_receipts`. **No access** to `vault.vault_secrets`.
+   - `agentshield_vault`: `SELECT, INSERT, DELETE` on `vault.vault_secrets` (no `UPDATE`/`TRUNCATE`). **No access** to `approval.*`.
+   - `agentshield_readonly`: `SELECT` on `audit.*`, `security.*`, and `approval.*`. **No access** to `vault.vault_secrets`.
 
 ## Enforced Threat Mitigations (Sprint 0–2)
 
@@ -29,7 +33,7 @@
 
 ## Token Vault (`ADR-007`, `VLT-01`..`VLT-05`)
 
-- **Encryption at rest:** AES-256-GCM (`agentshield/vault/crypto.py`) with 256-bit key from secret file/env, random 96-bit nonce, and AAD binding `session_id | handle | label`.
+- **Encryption at rest:** AES-256-GCM (`agentshield/vault/crypto.py`) with 256-bit key from secret file/env (never stored in PostgreSQL), random 96-bit nonce, and AAD binding `session_id | handle | label`. Persistent storage via `VaultStore` (`vault.vault_secrets`, `agentshield_vault` role only) stores ciphertext and non-secret metadata only.
 - **Tokenization boundary:** Secrets detected by explicit designation or regex patterns (`agentshield/vault/detectors.py`) are replaced with opaque session-bound handles `{{vault:v1:...}}` before model-bound context.
 - **Detokenization boundary:** `TokenVault.detokenize(...)` requires `authorized=True`, matching `session_id`, unexpired TTL, permitted destination, and permitted operation. Every allowed and denied attempt is audited without raw secret values.
 - **Leak prevention:** `OutputSecurityGateway` (`OUT-01`/`OUT-02`) redacts handles and secret patterns deterministically under `RESTRICT` (storing the transform SHA-256 hash) or returns `REJECT` when output sensitivity exceeds entitlement.
@@ -42,5 +46,5 @@
 ## Known Limitations
 
 - Prompt injection inside retrieved text is still possible; AgentShield enforces authorization and output/data boundaries rather than guaranteeing injection never occurs in model text.
-- `QuarantineStore` is currently in-memory for Sprint 2; persistent DB-backed quarantine storage is deferred.
+- In-memory fallbacks remain available when no SQLAlchemy persistence adapter is passed (used by fast unit tests); production wiring must supply the PostgreSQL-backed adapters (`ApprovalStore`, `ConsumedReceiptStore`, `VaultStore`, `SqlQuarantineStore`, `SqlIdempotencyStore`, `SqlExecutionTraceStore`).
 - MVP fails closed on policy/audit/DB unavailability (including reads, per `ADR-012`).

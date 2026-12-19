@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from jsonschema import Draft202012Validator
@@ -38,6 +38,24 @@ class QuarantineRecord:
     payload_hash: str
     raw_payload: Any
     recorded_at: datetime = field(default_factory=lambda: datetime.now(tz=UTC))
+
+
+class QuarantineStoreProtocol(Protocol):
+    """Interface shared by in-memory and SQL-backed quarantine stores."""
+
+    def put(
+        self,
+        *,
+        source_tool_id: str,
+        session_id: str,
+        disposition: ContentDisposition,
+        reasons: list[str],
+        payload: Any,
+    ) -> QuarantineRecord: ...
+
+    def get(self, quarantine_id: str) -> QuarantineRecord | None: ...
+
+    def list_records(self) -> list[QuarantineRecord]: ...
 
 
 class QuarantineStore:
@@ -93,13 +111,13 @@ class ResponseInspector:
         self,
         *,
         config: InspectionConfig | None = None,
-        quarantine_store: QuarantineStore | None = None,
+        quarantine_store: QuarantineStoreProtocol | None = None,
     ) -> None:
         self._config = config or InspectionConfig()
-        self._quarantine = quarantine_store or QuarantineStore()
+        self._quarantine: QuarantineStoreProtocol = quarantine_store or QuarantineStore()
 
     @property
-    def quarantine_store(self) -> QuarantineStore:
+    def quarantine_store(self) -> QuarantineStoreProtocol:
         return self._quarantine
 
     def inspect(

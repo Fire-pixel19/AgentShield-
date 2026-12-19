@@ -1,8 +1,16 @@
 # Changelog
 
-> **Status:** Current | **Last verified:** `v1.0.0` (2026-12-19) | **Owner track:** D
+> **Status:** Current | **Last verified:** M5.1 (2026-12-19) | **Owner track:** D
 
 All notable changes to AgentShield are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased] — M5.1
+
+### Added
+- Alembic migration `0003_m51_persistent_stores` adding `approval.approval_requests`, `approval.approval_receipts`, `approval.consumed_receipts`, `vault.vault_secrets`, `security.quarantine_records`, `security.idempotency_records`, and `audit.execution_events` with append-only triggers and least-privilege grants for `agentshield_approval`, `agentshield_vault`, `agentshield_gateway`, and `agentshield_readonly`.
+- SQLAlchemy persistence adapters preserving existing service interfaces: `ApprovalStore`, `ConsumedReceiptStore` (`agentshield/approvals/store.py`), `VaultStore` (`agentshield/vault/store.py`), `SqlQuarantineStore` (`agentshield/inspection/store.py`), `SqlIdempotencyStore` (`agentshield/controls/idempotency_store.py`), and `SqlExecutionTraceStore` (`agentshield/audit/trace_store.py`).
+- Optional adapter injection in `ApprovalService`, `ApprovalVerifier`, and `TokenVault`, keeping all security logic inside the services and failing closed on DB errors.
+- Unit tests (`tests/unit/test_m51_persistence.py`) and live PostgreSQL integration tests (`tests/integration/test_m51_postgres.py`).
 
 ## [1.0.0] - 2026-12-19
 

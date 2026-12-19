@@ -1,12 +1,14 @@
 # AgentShield Testing & Evaluation Guide (Milestone M3 — Sprint 7)
 
-> **Status:** Draft | **Last verified:** Sprint 7 (`DOC-06`, 2026-12-19) | **Owner track:** D
+> **Status:** Draft | **Last verified:** M5.1 (2026-12-19) | **Owner track:** D
 
 ## Test Architecture
 
 - **Unit & component security tests:** `tests/unit/` (run with `uv run pytest -m "not integration"`)
+  - Includes `tests/unit/test_m51_persistence.py` (file-backed SQLite restart recovery, replay/tamper/expiry, vault ciphertext hygiene, quarantine, idempotency race, trace ordering, DB outage fail-closed).
 - **Table-driven policy suite (`POL-03`):** `uv run python -m agentshield.policy.harness`
-- **Live integration tests (`NET-01`, DB roles):** `tests/integration/` (require Docker Compose stack running)
+- **Live integration tests (`NET-01`, DB roles, M5.1 PostgreSQL):** `tests/integration/` (require Docker Compose stack running)
+  - `tests/integration/test_m51_postgres.py`: verifies all 4 PostgreSQL role matrices, concurrent approval consumption (`1/10`), vault plaintext/key absence, quarantine/idempotency persistence, concurrent trace ordering, and append-only triggers.
 - **Attack Lab MVP suite (`ATK-00`, `EVL-01`, `EVL-03`, `EVL-04`):** `uv run python -m attack_lab.evaluation`
 
 ## MVP Scenarios Covered (N = 10 trials each)

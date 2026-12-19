@@ -1,8 +1,8 @@
 # AgentShield Architecture (v0 — Sprint 1 Slice)
 
-> **Status:** Draft | **Last verified:** Sprint 1 (`DOC-01`, 2026-12-19) | **Owner track:** A
+> **Status:** Draft | **Last verified:** M5.1 (2026-12-19) | **Owner track:** A
 
-This document describes **only the currently implemented Sprint 0–1 slice**. Later components are marked `[Planned]` with their task IDs.
+This document describes **only implemented components** across Sprints 0–9 and M5.1. Later components are marked `[Planned]`.
 
 ## Implemented Components
 
@@ -15,7 +15,10 @@ This document describes **only the currently implemented Sprint 0–1 slice**. L
 | Argument Validator | `agentshield/gateway/validation.py` | NFKC normalization, nesting depth and payload byte limits, JSON Schema Draft 2020-12 validation before server contact |
 | MCP Security Proxy | `agentshield/gateway/mcp_proxy.py` | One client per registered server, Streamable HTTP transport (`ADR-010`), no agent token passthrough |
 | Execution Interceptor | `agentshield/interceptors/execution.py` | Single choke point executing the exact validated arguments only after persisted `DecisionRecord` and correlated `AuditEvent` |
-| Audit & Chain Verifier | `agentshield/audit/` | Append-only DB storage with PostgreSQL triggers and role grants, per-session SHA-256 hash chain, CLI verifier (`AUD-02`) |
+| Audit & Chain Verifier | `agentshield/audit/` | Append-only DB storage (`audit.audit_events`, `audit.security_decisions`, `audit.execution_events`) with PostgreSQL triggers and role grants, per-session SHA-256 hash chain, CLI verifier (`AUD-02`), `SqlExecutionTraceStore` (M5.1) |
+| Approval Persistence | `agentshield/approvals/store.py` | `ApprovalStore` (`approval.approval_requests`, `approval.approval_receipts` via `agentshield_approval`) and `ConsumedReceiptStore` (`approval.consumed_receipts` via `agentshield_gateway`, atomic single-use consumption) |
+| Token Vault Persistence | `agentshield/vault/store.py` | `VaultStore` (`vault.vault_secrets` via `agentshield_vault`) storing AES-256-GCM ciphertext and non-secret metadata only |
+| Quarantine & Idempotency Persistence | `agentshield/inspection/store.py`, `agentshield/controls/idempotency_store.py` | `SqlQuarantineStore` (`security.quarantine_records`, append-only) and `SqlIdempotencyStore` (`security.idempotency_records`, atomic `INSERT` claim) |
 | FastAPI API | `apps/api/main.py` | Correlation-ID middleware, structured `ErrorEnvelope` handlers, `/health` endpoint |
 | Mock Knowledge MCP & Sinks | `mcp_servers/knowledge/`, `deployment/sinks/` | Synthetic documents over Streamable HTTP; record-only `http-sink` and `mail-sink` with no external egress |
 | Compose & Network Segmentation | `deployment/docker-compose.yml` | `edge_net` (`api` only), `agent_net`, `mcp_net`, `db_net`, `sink_net` (all `internal: true`), read-only containers, `cap_drop: ALL` |
@@ -42,10 +45,9 @@ sequenceDiagram
   Note over I,S: No downstream server contact occurs
 ```
 
-## Planned Components
+## Planned Components (Post-M5.1)
 
-- `[Planned]` Response inspection, dispositions, drift re-approval & SSRF validation (Sprint 2: `INS-*`, `REG-03`, `SSRF-01`)
-- `[Planned]` Provenance `DataEnvelope`, taint high-water-mark, Token Vault, Output Gateway (Sprint 3: `PRV-*`, `VLT-*`, `OUT-*`)
-- `[Planned]` Separate Approval Service with Ed25519 receipts, plan lock, budgets (Sprint 4: `APR-*`, `PLN-*`, `BUD-*`)
-- `[Planned]` Model Security Proxy, Gemini adapter, LangGraph reference agent (Sprint 5: `MDL-*`, `AGT-*`)
-- `[Planned]` Dashboard and Attack Lab harness (Sprints 6–8: `DSH-*`, `ATK-*`, `EVL-*`)
+- `[Planned]` Live FastAPI gateway/auth/admin/audit/trace routes and interactive HTMX operator dashboard (M5.2+)
+- `[Planned]` Separate Compose services for `approval`, `agent`, `mcp-tasks`, and `mcp-research`
+- `[Planned]` LangGraph reference agent with PostgreSQL checkpointer preserving provenance labels
+- `[Planned]` Optional Ollama profile (`MDL-03`), Repository/Database MCP servers (`AGT-03`), AI Security Analyst (`ANL-01`, STRETCH)

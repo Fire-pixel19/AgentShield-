@@ -5,10 +5,14 @@ from __future__ import annotations
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from agentshield.audit.store import AuditStore
 from agentshield.vault.crypto import EncryptedSecret, decrypt_secret, encrypt_secret
 from agentshield.vault.detectors import detect_secret_matches
+
+if TYPE_CHECKING:
+    from agentshield.vault.store import VaultStore
 
 
 class VaultAuthorizationError(PermissionError):
@@ -37,11 +41,18 @@ class _VaultEntry:
 class TokenVault:
     """Stores encrypted secrets and enforces policy-gated detokenization (ADR-007)."""
 
-    def __init__(self, *, master_key: bytes, audit: AuditStore | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        master_key: bytes,
+        audit: AuditStore | None = None,
+        store: VaultStore | None = None,
+    ) -> None:
         if len(master_key) != 32:
             raise ValueError("TokenVault requires a 32-byte AES-256 master key")
         self._master_key = master_key
         self._audit = audit
+        self._store = store
         self._entries: dict[str, _VaultEntry] = {}
 
     def _emit(
@@ -87,7 +98,10 @@ class TokenVault:
             permitted_operations=frozenset(op.strip().lower() for op in permitted_operations),
             expires_at=datetime.now(tz=UTC) + timedelta(seconds=ttl_seconds),
         )
-        self._entries[handle] = _VaultEntry(meta=meta, encrypted=encrypted)
+        if self._store is not None:
+            self._store.put(meta, encrypted)
+        else:
+            self._entries[handle] = _VaultEntry(meta=meta, encrypted=encrypted)
         self._emit(
             event_type="vault_secret_tokenized",
             session_id=session_id,
@@ -140,7 +154,11 @@ class TokenVault:
         correlation_id: str = "vault-detokenize",
     ) -> str:
         """Resolve a vault handle ONLY when authorized and destination/operation match."""
-        entry = self._entries.get(handle)
+        if self._store is not None:
+            loaded = self._store.get(handle)
+            entry = None if loaded is None else _VaultEntry(meta=loaded[0], encrypted=loaded[1])
+        else:
+            entry = self._entries.get(handle)
         if entry is None:
             self._emit(
                 event_type="vault_detokenize_denied",
@@ -216,5 +234,9 @@ class TokenVault:
         return plaintext
 
     def get_metadata(self, handle: str) -> VaultSecretMeta | None:
-        entry = self._entries.get(handle)
+        if self._store is not None:
+            loaded = self._store.get(handle)
+            entry = None if loaded is None else _VaultEntry(meta=loaded[0], encrypted=loaded[1])
+        else:
+            entry = self._entries.get(handle)
         return entry.meta if entry is not None else None

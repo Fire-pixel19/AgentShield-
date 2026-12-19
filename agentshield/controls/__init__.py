@@ -2,6 +2,7 @@
 
 from agentshield.controls.budgets import BudgetConfig, BudgetExceededError, SessionBudgetTracker
 from agentshield.controls.idempotency import IdempotencyRecord, IdempotencyStore
+from agentshield.controls.idempotency_store import SqlIdempotencyStore, idempotency_records_table
 from agentshield.controls.permissions import evaluate_effective_permission
 from agentshield.controls.plan_lock import (
     PlanBoundary,
@@ -16,7 +17,9 @@ __all__ = [
     "IdempotencyStore",
     "PlanBoundary",
     "SessionBudgetTracker",
+    "SqlIdempotencyStore",
     "check_tool_against_plan",
     "derive_plan_boundary",
     "evaluate_effective_permission",
+    "idempotency_records_table",
 ]

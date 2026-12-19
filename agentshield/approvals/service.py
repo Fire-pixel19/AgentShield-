@@ -6,7 +6,7 @@ import base64
 import secrets
 import threading
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 from cryptography.exceptions import InvalidSignature
@@ -18,6 +18,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentshield.core.hashing import canonical_json, sha256_canonical
+
+if TYPE_CHECKING:
+    from agentshield.approvals.store import ApprovalStore, ConsumedReceiptStore
 
 
 class ApprovalError(PermissionError):
@@ -105,8 +108,14 @@ class ApprovalReceipt(BaseModel):
 class ApprovalService:
     """Issuer holding the Ed25519 private key (runs in its own service boundary, ADR-008)."""
 
-    def __init__(self, private_key: Ed25519PrivateKey) -> None:
+    def __init__(
+        self,
+        private_key: Ed25519PrivateKey,
+        *,
+        store: ApprovalStore | None = None,
+    ) -> None:
         self._private_key = private_key
+        self._store = store
         self._requests: dict[str, ApprovalRequest] = {}
         self._lock = threading.Lock()
 
@@ -139,11 +148,15 @@ class ApprovalService:
             risk_level=risk_level,
             untrusted_origin_highlights=untrusted_origin_highlights,
         )
+        if self._store is not None:
+            return self._store.create_request(req)
         with self._lock:
             self._requests[req.request_id] = req
         return req
 
     def list_requests(self, *, status: str | None = None) -> list[ApprovalRequest]:
+        if self._store is not None:
+            return self._store.list_requests(status=status)
         with self._lock:
             items = list(self._requests.values())
         if status is not None:
@@ -151,29 +164,22 @@ class ApprovalService:
         return items
 
     def get_request(self, request_id: str) -> ApprovalRequest | None:
+        if self._store is not None:
+            return self._store.get_request(request_id)
         with self._lock:
             return self._requests.get(request_id)
 
-    def approve(
+    def _validate_and_sign(
         self,
-        request_id: str,
+        req: ApprovalRequest,
         *,
         approver_user_id: str,
-        ttl_seconds: int = 300,
+        ttl_seconds: int,
     ) -> ApprovalReceipt:
-        """Issue a signed single-use receipt, enforcing separation of duties (APR-04)."""
-        with self._lock:
-            req = self._requests.get(request_id)
-            if req is None:
-                raise ApprovalError(f"Unknown approval request: {request_id!r}")
-            if req.status != "pending":
-                raise ApprovalError(f"Approval request {request_id!r} is already {req.status}")
-            if req.risk_level in ("high", "critical") and approver_user_id == req.requester_user_id:
-                raise ApprovalError(
-                    "Separation of duties violation: requester cannot approve own high-risk request"
-                )
-            self._requests[request_id] = req.model_copy(update={"status": "approved"})
-
+        if req.risk_level in ("high", "critical") and approver_user_id == req.requester_user_id:
+            raise ApprovalError(
+                "Separation of duties violation: requester cannot approve own high-risk request"
+            )
         issued_at = datetime.now(tz=UTC)
         expires_at = issued_at + timedelta(seconds=ttl_seconds)
         unsigned = ApprovalReceipt(
@@ -195,7 +201,40 @@ class ApprovalService:
         sig = self._private_key.sign(unsigned.signed_payload_bytes())
         return unsigned.model_copy(update={"signature_b64": base64.b64encode(sig).decode("ascii")})
 
+    def approve(
+        self,
+        request_id: str,
+        *,
+        approver_user_id: str,
+        ttl_seconds: int = 300,
+    ) -> ApprovalReceipt:
+        """Issue a signed single-use receipt, enforcing separation of duties (APR-04)."""
+        if self._store is not None:
+            return self._store.approve_request(
+                request_id,
+                validate_and_sign=lambda req: self._validate_and_sign(
+                    req,
+                    approver_user_id=approver_user_id,
+                    ttl_seconds=ttl_seconds,
+                ),
+            )
+        with self._lock:
+            req = self._requests.get(request_id)
+            if req is None:
+                raise ApprovalError(f"Unknown approval request: {request_id!r}")
+            if req.status != "pending":
+                raise ApprovalError(f"Approval request {request_id!r} is already {req.status}")
+            receipt = self._validate_and_sign(
+                req,
+                approver_user_id=approver_user_id,
+                ttl_seconds=ttl_seconds,
+            )
+            self._requests[request_id] = req.model_copy(update={"status": "approved"})
+            return receipt
+
     def reject(self, request_id: str) -> ApprovalRequest:
+        if self._store is not None:
+            return self._store.reject_request(request_id)
         with self._lock:
             req = self._requests.get(request_id)
             if req is None:
@@ -210,8 +249,14 @@ class ApprovalService:
 class ApprovalVerifier:
     """Gateway-side verifier holding ONLY the Ed25519 public key (APR-03, ADR-008)."""
 
-    def __init__(self, public_key: Ed25519PublicKey) -> None:
+    def __init__(
+        self,
+        public_key: Ed25519PublicKey,
+        *,
+        consumed_store: ConsumedReceiptStore | None = None,
+    ) -> None:
         self._public_key = public_key
+        self._consumed_store = consumed_store
         self._consumed_receipts: set[str] = set()
         self._consumed_nonces: set[str] = set()
         self._lock = threading.Lock()
@@ -253,6 +298,10 @@ class ApprovalVerifier:
                 raise ApprovalError(f"Approval receipt binding mismatch on {field_name}")
 
         # Atomic single-use consumption (prevents concurrent replay races, R-09).
+        if self._consumed_store is not None:
+            self._consumed_store.consume(receipt, consumed_at=now)
+            return
+
         with self._lock:
             if (
                 receipt.receipt_id in self._consumed_receipts
