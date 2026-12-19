@@ -14,6 +14,7 @@ from agentshield import __version__
 from agentshield.core.logging import configure_logging, get_correlation_id, set_correlation_id
 from agentshield.core.models import ErrorEnvelope
 from agentshield.core.settings import Settings
+from apps.api.dashboard import create_dashboard_router
 
 settings = Settings()
 configure_logging(settings.log_level)
@@ -21,8 +22,9 @@ configure_logging(settings.log_level)
 app = FastAPI(
     title="AgentShield API",
     version=__version__,
-    description="Runtime enforcement gateway for AI agents (Sprint 0 health skeleton).",
+    description="Runtime enforcement gateway for AI agents.",
 )
+app.include_router(create_dashboard_router())
 
 
 class HealthResponse(BaseModel):
