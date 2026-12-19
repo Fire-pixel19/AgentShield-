@@ -58,4 +58,4 @@ jobs:
         run: cp .env.example .env
 
       - name: Validate Compose configuration
-        run: docker compose -f deployment/docker-compose.yml config --quiet
+        run: docker compose --env-file .env -f deployment/docker-compose.yml config --quiet
