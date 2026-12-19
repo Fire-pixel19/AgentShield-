@@ -57,6 +57,24 @@ async def test_fake_and_gemini_providers_share_contract() -> None:
     with pytest.raises(ModelProviderError, match="GEMINI_API_KEY"):
         await missing.generate([ModelMessage(role="user", content="hi")])
 
+    # Security regression: API key must be sent in header (not URL) and never leak in error text.
+    seen_requests: list[httpx.Request] = []
+
+    def _mock_503(request: httpx.Request) -> httpx.Response:
+        seen_requests.append(request)
+        return httpx.Response(503, text="upstream unavailable")
+
+    failing = GeminiModelProvider(
+        api_key="SYNTHETIC_SECRET_KEY_NEVER_LEAK",
+        model_id="gemini-3.8-flash",
+        transport=httpx.MockTransport(_mock_503),
+    )
+    with pytest.raises(ModelProviderError) as exc_info:
+        await failing.generate([ModelMessage(role="user", content="hi")])
+    assert "SYNTHETIC_SECRET_KEY_NEVER_LEAK" not in str(exc_info.value)
+    assert "key=" not in str(seen_requests[0].url)
+    assert seen_requests[0].headers["x-goog-api-key"] == "SYNTHETIC_SECRET_KEY_NEVER_LEAK"
+
 
 @pytest.mark.asyncio
 async def test_model_security_proxy_blocks_or_tokenizes_raw_secrets() -> None:

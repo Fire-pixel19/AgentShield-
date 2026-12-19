@@ -70,13 +70,21 @@ class GeminiModelProvider:
             ) as client:
                 resp = await client.post(
                     url,
-                    params={"key": self._api_key},
+                    headers={"x-goog-api-key": self._api_key},
                     json=body,
                 )
                 resp.raise_for_status()
                 data = resp.json()
+        except httpx.HTTPStatusError as exc:
+            raise ModelProviderError(
+                "GEMINI_HTTP_ERROR",
+                f"Gemini request failed with HTTP {exc.response.status_code}",
+            ) from None
         except httpx.HTTPError as exc:
-            raise ModelProviderError("GEMINI_HTTP_ERROR", f"Gemini request failed: {exc}") from exc
+            raise ModelProviderError(
+                "GEMINI_HTTP_ERROR",
+                f"Gemini request failed: {type(exc).__name__}",
+            ) from None
 
         candidates = data.get("candidates") or []
         text = ""
