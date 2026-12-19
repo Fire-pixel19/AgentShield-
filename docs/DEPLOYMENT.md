@@ -6,6 +6,19 @@
 
 Compose configuration lives at [deployment/docker-compose.yml](../deployment/docker-compose.yml).
 
+### Services (8 Total — M5.3)
+
+| Service | Port (Internal / Host) | Networks | Role |
+|---|---|---|---|
+| `api` | `127.0.0.1:8000->8000` | `edge_net`, `agent_net`, `mcp_net`, `db_net`, `sink_net` | Gateway API + HTMX `/dashboard` (`agentshield_gateway`) |
+| `approval` | `8006/tcp` (internal) | `db_net` | Approval Service holding Ed25519 private key (`agentshield_approval`) |
+| `mcp-knowledge` | `8001/tcp` (internal) | `mcp_net` | Mock Knowledge MCP (Streamable HTTP) |
+| `mcp-tasks` | `8004/tcp` (internal) | `mcp_net` | Mock Tasks MCP (Streamable HTTP, idempotent creates) |
+| `mcp-research` | `8005/tcp` (internal) | `mcp_net` | Mock Research MCP (Streamable HTTP, offline fixtures only) |
+| `http-sink` | `8002/tcp` (internal) | `sink_net` | Record-only HTTP sink |
+| `mail-sink` | `8003/tcp` (internal) | `sink_net` | Record-only mail sink |
+| `postgres` | `5432/tcp` (internal) | `db_net` | PostgreSQL 16 (`security`, `audit`, `approval`, `vault`) |
+
 ### Networks
 
 - `edge_net`: host port `127.0.0.1:8000` (`api` only)

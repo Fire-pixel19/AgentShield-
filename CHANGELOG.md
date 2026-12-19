@@ -1,12 +1,18 @@
 # Changelog
 
-> **Status:** Current | **Last verified:** M5.1 (2026-12-19) | **Owner track:** D
+> **Status:** Current | **Last verified:** M5.3 (2026-12-19) | **Owner track:** D
 
 All notable changes to AgentShield are documented in this file. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — M5.1
+## [Unreleased]
 
-### Added
+### Added — M5.3
+- Streamable HTTP MCP server entrypoints and hardened Dockerfiles for `mcp-tasks` (`mcp_servers/tasks/server.py`, port `8004`) and `mcp-research` (`mcp_servers/research/server.py`, port `8005`, offline fixtures only).
+- Hardened Dockerfile and package init for the separate `approval` service (`apps/approval/Dockerfile`, `apps/approval/__init__.py`, port `8006`, isolated on `db_net` with `agentshield_approval` role).
+- Added `approval`, `mcp-tasks`, and `mcp-research` to `deployment/docker-compose.yml` (8 healthy containers total), expanded `deployment/audit_compose.py` to cover all 7 app services, and expanded `tests/integration/test_network_isolation.py` (`NET-01`) to verify all 7 isolated targets.
+- Added `TASKS_MCP_URL`, `RESEARCH_MCP_URL`, and `APPROVAL_SERVICE_URL` settings (`.env.example`, `agentshield/core/settings.py`), unit tests (`tests/unit/test_m53_servers.py`), and updated `docs/DEPLOYMENT.md`.
+
+### Added — M5.1
 - Alembic migration `0003_m51_persistent_stores` adding `approval.approval_requests`, `approval.approval_receipts`, `approval.consumed_receipts`, `vault.vault_secrets`, `security.quarantine_records`, `security.idempotency_records`, and `audit.execution_events` with append-only triggers and least-privilege grants for `agentshield_approval`, `agentshield_vault`, `agentshield_gateway`, and `agentshield_readonly`.
 - SQLAlchemy persistence adapters preserving existing service interfaces: `ApprovalStore`, `ConsumedReceiptStore` (`agentshield/approvals/store.py`), `VaultStore` (`agentshield/vault/store.py`), `SqlQuarantineStore` (`agentshield/inspection/store.py`), `SqlIdempotencyStore` (`agentshield/controls/idempotency_store.py`), and `SqlExecutionTraceStore` (`agentshield/audit/trace_store.py`).
 - Optional adapter injection in `ApprovalService`, `ApprovalVerifier`, and `TokenVault`, keeping all security logic inside the services and failing closed on DB errors.

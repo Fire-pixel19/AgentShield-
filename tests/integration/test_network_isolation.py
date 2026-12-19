@@ -18,6 +18,9 @@ pytestmark = pytest.mark.integration
     ("host", "port"),
     [
         ("mcp-knowledge", 8001),
+        ("mcp-tasks", 8004),
+        ("mcp-research", 8005),
+        ("approval", 8006),
         ("postgres", 5432),
         ("mail-sink", 8003),
         ("http-sink", 8002),

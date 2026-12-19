@@ -46,6 +46,9 @@ services:
       DATABASE_URL: postgresql+psycopg://${GATEWAY_DB_USER:-agentshield_gateway}:${GATEWAY_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-agentshield}
       POLICY_FILE_PATH: /app/policies/default.yaml
       KNOWLEDGE_MCP_URL: http://mcp-knowledge:8001/mcp
+      TASKS_MCP_URL: http://mcp-tasks:8004/mcp
+      RESEARCH_MCP_URL: http://mcp-research:8005/mcp
+      APPROVAL_SERVICE_URL: http://approval:8006
       HTTP_SINK_URL: http://http-sink:8002
       MAIL_SINK_URL: http://mail-sink:8003
       MODEL_PROVIDER: ${MODEL_PROVIDER:-fake}
@@ -55,7 +58,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      approval:
+        condition: service_healthy
       mcp-knowledge:
+        condition: service_healthy
+      mcp-tasks:
+        condition: service_healthy
+      mcp-research:
         condition: service_healthy
     networks:
       - edge_net
@@ -76,6 +85,36 @@ services:
           cpus: "1.0"
           memory: 512M
 
+  approval:
+    build:
+      context: ..
+      dockerfile: apps/approval/Dockerfile
+    environment:
+      APPROVAL_DATABASE_URL: postgresql+psycopg://${APPROVAL_DB_USER:-agentshield_approval}:${APPROVAL_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-agentshield}
+      APPROVAL_PRIVATE_KEY_B64: ${APPROVAL_PRIVATE_KEY_B64:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - db_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
   mcp-knowledge:
     build:
       context: ..
@@ -87,6 +126,60 @@ services:
       - mcp_net
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  mcp-tasks:
+    build:
+      context: ..
+      dockerfile: mcp_servers/tasks/Dockerfile
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8004
+    networks:
+      - mcp_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  mcp-research:
+    build:
+      context: ..
+      dockerfile: mcp_servers/research/Dockerfile
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8005
+    networks:
+      - mcp_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 10

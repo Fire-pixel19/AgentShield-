@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     jwt_secret: str | None = Field(default=None)
     vault_master_key: str | None = Field(default=None)
     knowledge_mcp_url: str = Field(default="http://localhost:8001/mcp")
+    tasks_mcp_url: str = Field(default="http://localhost:8004/mcp")
+    research_mcp_url: str = Field(default="http://localhost:8005/mcp")
+    approval_service_url: str = Field(default="http://localhost:8006")
     http_sink_url: str = Field(default="http://localhost:8002")
     mail_sink_url: str = Field(default="http://localhost:8003")
 

@@ -9,7 +9,17 @@ from typing import Any
 import yaml
 
 INTERNAL_ONLY_NETWORKS = frozenset({"agent_net", "mcp_net", "db_net", "sink_net"})
-APP_SERVICES = frozenset({"api", "mcp-knowledge", "http-sink", "mail-sink"})
+APP_SERVICES = frozenset(
+    {
+        "api",
+        "approval",
+        "mcp-knowledge",
+        "mcp-tasks",
+        "mcp-research",
+        "http-sink",
+        "mail-sink",
+    }
+)
 
 
 def audit_compose_file(path: str | Path) -> list[str]:
