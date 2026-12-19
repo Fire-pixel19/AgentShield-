@@ -1,45 +1,33 @@
 # AgentShield
 
-> **Status:** Draft | **Last verified:** Sprint 0 (initial scaffold) | **Owner track:** D
+> **Status:** Current | **Release:** `v1.0.0` (2026-12-19) | **Owner track:** D
 
 AgentShield is an independent runtime enforcement layer between AI agents and their tools and models. **The model may propose an action; AgentShield decides whether it runs.**
 
-## Implemented in Sprint 0
+## Implemented (`v1.0.0`)
 
-- Repository scaffold (`agentshield/`, `apps/`, `mcp_servers/`, `migrations/`, `policies/`, `deployment/`, `tests/`, `docs/`).
-- Core Pydantic v2 boundary models (`ToolCall`, `Authorization`, `ContentDisposition`, `DecisionRecord`, `AuditEvent`, `ErrorEnvelope`).
-- Structured JSON logging helper (`agentshield.core.logging`).
-- YAML policy format, Pydantic schema validation, SHA-256 versioning, loader, and optional PostgreSQL `policy_versions` repository (`agentshield.policy`).
-- Append-only, per-session hash-chained audit records (`audit_events`, `security_decisions`) and chain verifier (`agentshield.audit`).
-- FastAPI health service (`apps/api`) returning structured errors and correlation IDs.
-- Alembic baseline migration and PostgreSQL role initialization SQL (`migrations/`, `deployment/postgres/init-roles.sql`).
-- Docker Compose skeleton with segmented networks (`agent_net`, `mcp_net`, `db_net`, `sink_net`) and `.env.example`.
-- Mock Knowledge MCP server (`mcp_servers/knowledge`) serving synthetic fixtures over Streamable HTTP.
-- Mock `http-sink` and `mail-sink` (`deployment/sinks/`) with record-only capture and read-back APIs.
-- Unprotected baseline agent script (`attack_lab/baseline_agent.py`) demonstrating synthetic secret exfiltration to `mail-sink`.
-- CI workflow (`.github/workflows/ci.yml`) running `ruff`, `mypy`, `pytest`, `gitleaks`, and `pip-audit`.
+- **Core contracts & logging (`agentshield/core/`):** Pydantic v2 boundary models (`ToolCall`, `Authorization`, `ContentDisposition`, `DecisionRecord`, `AuditEvent`, `ErrorEnvelope`), canonical SHA-256 hashing, secret-redacting JSON logger.
+- **Registry & Tool Catalogue (`agentshield/registry/`):** Server-qualified tool IDs, canonical SHA-256 fingerprints, schema drift detection & quarantine with explicit re-approval (`REG-03`), bare-name shadowing collision defense (`REG-04`).
+- **Identity (`agentshield/identity/`):** Local users (`scrypt` password hashes, HS256 JWTs), agents (SHA-256 hashed service tokens only), session model, role checks (`ID-01`).
+- **Deterministic Policy Engine (`agentshield/policy/`):** Strict YAML v1 schema, default-deny (`BLOCK`/`REJECT`), deny-overrides, pure evaluator (`POL-02`), table-driven CLI harness (`POL-03`).
+- **Gateway & Execution Interceptor (`agentshield/gateway/`, `agentshield/interceptors/`):** Argument validation (NFKC, size/depth, JSON Schema Draft 2020-12), Streamable HTTP MCP proxy, gateway-only credential store (`MCP-02`), default-deny server-initiated request guard (`MCP-01`), SSRF validator with resolve-once-and-pin & redirect re-validation (`SSRF-01`), Model Security Proxy (`MDL-04`), Input Gateway (`INP-01`), Output Security Gateway (`OUT-01`/`02`), single choke point `ExecutionInterceptor` (`GW-03`).
+- **Response Inspection (`agentshield/inspection/`):** Hidden Unicode/tag/bidi/base64 normalization (`INS-01`), 4-way content disposition engine + quarantine store (`INS-02`), multilingual advisory heuristics (`INS-03`).
+- **Provenance & Token Vault (`agentshield/provenance/`, `agentshield/vault/`):** Six-dimension `DataEnvelope`, max-restriction propagation, monotonic session high-water-mark taint, information-flow matrix (`POL-04`), AES-256-GCM Token Vault with session-bound handles, TTL, and authorized detokenization (`VLT-01`..`05`).
+- **Approvals & Controls (`agentshield/approvals/`, `agentshield/controls/`, `apps/approval/`):** Separate FastAPI Approval Service, Ed25519 single-use expiring receipts bound to exact operation, separation of duties, atomic concurrency consumption, plan lock (`PLN-01`/`02`), confused-deputy guard (`CNF-01`), resource budgets (`BUD-01`), idempotency (`IDM-01`).
+- **Model Providers, Reference Agent & Dashboard (`agentshield/adapters/`, `apps/operations_agent/`, `apps/api/dashboard.py`):** `FakeModelProvider`, configurable `GeminiModelProvider`, protected reference agent loop, provenance-preserving checkpoints, auto-escaped HTML operator dashboard.
+- **Audit & Traces (`agentshield/audit/`):** Append-only DB storage with PostgreSQL role grants & triggers, per-session SHA-256 hash chain, CLI verifier (`AUD-02`), ordered execution traces (`TRC-01`).
+- **Mock MCP Servers, Sinks & Attack Lab (`mcp_servers/`, `deployment/sinks/`, `attack_lab/`):** Knowledge, Tasks (idempotent writes), Research (offline fixtures), malicious fixtures, `http-sink` and `mail-sink`, baseline exfiltration script, M1 & M2 demos, all 18 attack scenario cards (`A01`–`A18`), multilingual variants (`LNG-01`), Wilson 95% CI evaluation runner, ablation table (`EVL-02`), Compose hardening audit (`deployment/audit_compose.py`).
 
-## Planned Features
+## Deferred / `[Planned]`
 
-- `[Planned]` MCP Server Registry & Tool Catalogue with schema fingerprinting (`REG-01`, `REG-02`, `REG-03`, `REG-04`)
-- `[Planned]` Identity, JWT user auth, and agent service tokens (`ID-01`)
-- `[Planned]` Deterministic policy evaluator & policy test harness (`POL-02`, `POL-03`, `POL-04`)
-- `[Planned]` MCP Security Proxy, argument validation, Execution Interceptor (`GW-01`, `GW-02`, `GW-03`)
-- `[Planned]` Response inspection, content disposition engine, SSRF validator (`INS-01`, `INS-02`, `SSRF-01`)
-- `[Planned]` Provenance `DataEnvelope`, high-water-mark taint, Token Vault, Output Gateway (`PRV-*`, `VLT-*`, `OUT-*`)
-- `[Planned]` Separate Approval Service with Ed25519 single-use receipts, plan lock, budgets (`APR-*`, `PLN-*`, `BUD-*`)
-- `[Planned]` Model Security Proxy, Gemini adapter, optional Ollama profile, LangGraph reference agent (`MDL-*`, `AGT-*`)
-- `[Planned]` Web Dashboard (Jinja2 + HTMX) and Attack Lab harness (`DSH-*`, `ATK-*`, `EVL-*`)
+- `[Planned]` Optional Ollama Compose profile (`MDL-03`)
+- `[Planned]` Repository and Database MCP servers (`AGT-03`)
+- `[Planned]` AI Security Analyst advisory service (`ANL-01`, STRETCH tier)
+- `[Planned]` OIDC authentication and external KMS integration
 
-## Prerequisites
+## Quick Start
 
-- Python `3.12+`
-- [`uv`](https://docs.astral.sh/uv/) (recommended for fast, reproducible environments)
-- Docker & Docker Compose v2+ (for containerized stack, PostgreSQL, and isolated network tests)
-
-## Quick Start (Local Dev)
-
-On Linux/macOS:
+Linux/macOS:
 
 ```bash
 cp .env.example .env
@@ -47,7 +35,7 @@ make setup
 make test
 ```
 
-On Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env
@@ -55,11 +43,23 @@ Copy-Item .env.example .env
 .\scripts\dev.ps1 test
 ```
 
-## Containerized Skeleton
+Containerized stack:
 
 ```bash
 cp .env.example .env
-docker compose -f deployment/docker-compose.yml up -d
+docker compose --env-file .env -f deployment/docker-compose.yml up -d --build
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow conventions and [docs/ADR/README.md](docs/ADR/README.md) for approved architecture decisions.
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/SECURITY.md](docs/SECURITY.md)
+- [docs/POLICY_GUIDE.md](docs/POLICY_GUIDE.md)
+- [docs/API_REFERENCE.md](docs/API_REFERENCE.md)
+- [docs/MCP_INTEGRATION.md](docs/MCP_INTEGRATION.md)
+- [docs/MODEL_PROVIDER_GUIDE.md](docs/MODEL_PROVIDER_GUIDE.md)
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- [docs/TESTING.md](docs/TESTING.md)
+- [docs/EVALUATION_REPORT.md](docs/EVALUATION_REPORT.md)
+- [docs/versions.md](docs/versions.md)
+- [docs/ADR/README.md](docs/ADR/README.md)
