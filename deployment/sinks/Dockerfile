@@ -18,4 +18,4 @@ RUN useradd --create-home --shell /usr/sbin/nologin appuser \
 
 USER appuser
 
-CMD ["uv", "run", "--no-sync", "uvicorn", "deployment.sinks.app:create_http_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+CMD ["/app/.venv/bin/uvicorn", "deployment.sinks.app:create_http_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]

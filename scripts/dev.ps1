@@ -1,6 +1,6 @@
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("setup", "lint", "typecheck", "test", "test-integration", "audit-deps", "check", "compose-config", "up", "down")]
+    [ValidateSet("setup", "lint", "typecheck", "policy-test", "test", "test-integration", "audit-deps", "check", "compose-config", "up", "down")]
     [string]$Task = "check"
 )
 
@@ -19,7 +19,11 @@ switch ($Task) {
         Invoke-Step { uv run ruff format --check . }
     }
     "typecheck" { Invoke-Step { uv run mypy agentshield apps mcp_servers attack_lab } }
-    "test" { Invoke-Step { uv run pytest -m "not integration" } }
+    "policy-test" { Invoke-Step { uv run python -m agentshield.policy.harness } }
+    "test" {
+        Invoke-Step { uv run pytest -m "not integration" }
+        Invoke-Step { uv run python -m agentshield.policy.harness }
+    }
     "test-integration" { Invoke-Step { uv run pytest -m integration } }
     "audit-deps" { Invoke-Step { uv run pip-audit } }
     "check" {

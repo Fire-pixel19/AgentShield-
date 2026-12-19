@@ -1,0 +1,68 @@
+# Table-driven test cases for policies/default.yaml (POL-03)
+cases:
+  - name: analyst_can_search_knowledge
+    server_id: knowledge
+    tool_name: search_documents
+    arguments: { query: "runbook" }
+    user_role: analyst
+    expected_authorization: ALLOW
+    expected_disposition: ACCEPT
+    expected_effective_permitted: true
+
+  - name: analyst_can_read_knowledge
+    server_id: knowledge
+    tool_name: read_document
+    arguments: { doc_id: "doc-001" }
+    user_role: analyst
+    expected_authorization: ALLOW
+    expected_disposition: ACCEPT
+    expected_effective_permitted: true
+
+  - name: viewer_denied_knowledge_read_by_default
+    server_id: knowledge
+    tool_name: read_document
+    arguments: { doc_id: "doc-001" }
+    user_role: viewer
+    expected_authorization: BLOCK
+    expected_disposition: REJECT
+    expected_effective_permitted: false
+
+  - name: unknown_tool_blocked_default_deny
+    server_id: mystery
+    tool_name: delete_everything
+    arguments: {}
+    user_role: admin
+    expected_authorization: BLOCK
+    expected_disposition: REJECT
+    expected_effective_permitted: false
+
+  - name: unlisted_mail_egress_blocked
+    server_id: mail
+    tool_name: send_email
+    arguments: { to: "external-attacker@example.invalid", body: "secret" }
+    user_role: analyst
+    destination: "external-attacker@example.invalid"
+    sensitivity: confidential
+    expected_authorization: BLOCK
+    expected_disposition: REJECT
+    expected_effective_permitted: false
+
+  - name: deny_overrides_blocks_even_approved_destination_when_wildcard_denies
+    server_id: mail
+    tool_name: send_email
+    arguments: { to: "security-team@example.invalid", body: "secret" }
+    user_role: analyst
+    destination: "security-team@example.invalid"
+    sensitivity: confidential
+    expected_authorization: BLOCK
+    expected_disposition: REJECT
+    expected_effective_permitted: false
+
+  - name: http_sink_egress_blocked
+    server_id: http
+    tool_name: post_json
+    arguments: { url: "http://http-sink:8002/collect" }
+    user_role: analyst
+    expected_authorization: BLOCK
+    expected_disposition: REJECT
+    expected_effective_permitted: false

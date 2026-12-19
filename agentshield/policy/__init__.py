@@ -1,5 +1,6 @@
-"""Policy format, Pydantic validation, loader, and version storage (POL-01, ADR-005)."""
+"""Policy format, validation, loader, evaluator, and test harness (POL-01, POL-02, POL-03)."""
 
+from agentshield.policy.evaluator import EvaluationContext, EvaluationResult, PolicyEvaluator
 from agentshield.policy.loader import (
     LoadedPolicy,
     PolicyLoadError,
@@ -17,8 +18,11 @@ from agentshield.policy.schema import (
 
 __all__ = [
     "DestinationAllowlist",
+    "EvaluationContext",
+    "EvaluationResult",
     "LoadedPolicy",
     "PolicyDocument",
+    "PolicyEvaluator",
     "PolicyLoadError",
     "PolicyRule",
     "PolicyVersionRepository",

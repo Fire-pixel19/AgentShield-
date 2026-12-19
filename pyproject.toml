@@ -59,7 +59,7 @@ disallow_any_generics = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["mcp.*"]
+module = ["mcp.*", "jsonschema.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

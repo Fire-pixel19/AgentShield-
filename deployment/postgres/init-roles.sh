@@ -15,22 +15,18 @@ CREATE SCHEMA IF NOT EXISTS vault;
 CREATE SCHEMA IF NOT EXISTS approval;
 CREATE SCHEMA IF NOT EXISTS audit;
 
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_gateway') THEN
-        CREATE ROLE agentshield_gateway LOGIN PASSWORD :'gw_pass';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_approval') THEN
-        CREATE ROLE agentshield_approval LOGIN PASSWORD :'ap_pass';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_vault') THEN
-        CREATE ROLE agentshield_vault LOGIN PASSWORD :'vt_pass';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_readonly') THEN
-        CREATE ROLE agentshield_readonly LOGIN PASSWORD :'ro_pass';
-    END IF;
-END
-$$;
+-- psql substitutes :'var' only outside dollar-quoted blocks, so use \gexec.
+SELECT format('CREATE ROLE agentshield_gateway LOGIN PASSWORD %L', :'gw_pass')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_gateway') \gexec
+
+SELECT format('CREATE ROLE agentshield_approval LOGIN PASSWORD %L', :'ap_pass')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_approval') \gexec
+
+SELECT format('CREATE ROLE agentshield_vault LOGIN PASSWORD %L', :'vt_pass')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_vault') \gexec
+
+SELECT format('CREATE ROLE agentshield_readonly LOGIN PASSWORD %L', :'ro_pass')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agentshield_readonly') \gexec
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA security, audit TO agentshield_gateway;
@@ -39,7 +35,6 @@ GRANT USAGE ON SCHEMA audit TO agentshield_approval;
 GRANT USAGE, CREATE ON SCHEMA vault TO agentshield_vault;
 GRANT USAGE ON SCHEMA security, audit TO agentshield_readonly;
 
--- Default privileges for tables created later by migrations run as POSTGRES_USER.
 ALTER DEFAULT PRIVILEGES IN SCHEMA audit
     GRANT SELECT, INSERT ON TABLES TO agentshield_gateway;
 ALTER DEFAULT PRIVILEGES IN SCHEMA security

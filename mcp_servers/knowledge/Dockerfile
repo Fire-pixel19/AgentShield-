@@ -20,4 +20,4 @@ USER appuser
 
 EXPOSE 8001
 
-CMD ["uv", "run", "--no-sync", "python", "-m", "mcp_servers.knowledge.server"]
+CMD ["/app/.venv/bin/python", "-m", "mcp_servers.knowledge.server"]

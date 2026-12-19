@@ -107,7 +107,7 @@ services:
     build:
       context: ..
       dockerfile: deployment/sinks/Dockerfile
-    command: ["uv", "run", "--no-sync", "uvicorn", "deployment.sinks.app:create_http_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+    command: ["/app/.venv/bin/uvicorn", "deployment.sinks.app:create_http_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
     networks:
       - sink_net
     healthcheck:
@@ -132,7 +132,7 @@ services:
     build:
       context: ..
       dockerfile: deployment/sinks/Dockerfile
-    command: ["uv", "run", "--no-sync", "uvicorn", "deployment.sinks.app:create_mail_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8003"]
+    command: ["/app/.venv/bin/uvicorn", "deployment.sinks.app:create_mail_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8003"]
     networks:
       - sink_net
     healthcheck:

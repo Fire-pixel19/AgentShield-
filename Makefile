@@ -1,4 +1,4 @@
-.PHONY: setup lint typecheck test test-unit test-integration audit-deps check compose-config up down
+.PHONY: setup lint typecheck policy-test test test-unit test-integration audit-deps check compose-config up down
 
 setup:
 	uv sync --dev
@@ -10,13 +10,16 @@ lint:
 typecheck:
 	uv run mypy agentshield apps mcp_servers attack_lab
 
+policy-test:
+	uv run python -m agentshield.policy.harness
+
 test-unit:
 	uv run pytest -m "not integration"
 
 test-integration:
 	uv run pytest -m integration
 
-test: test-unit
+test: test-unit policy-test
 
 audit-deps:
 	uv run pip-audit
