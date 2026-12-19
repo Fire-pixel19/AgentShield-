@@ -1,0 +1,168 @@
+# AgentShield Docker Compose Skeleton (Sprint 0 — FND-03, FND-07, FND-08)
+#
+# Network segmentation (ADR-002, ADR-010, ADR-011):
+#   edge_net  : host ingress (127.0.0.1:8000) & future Model Security Proxy egress (api only)
+#   agent_net : agent <-> gateway API only (internal)
+#   mcp_net   : gateway API <-> MCP servers only (internal)
+#   db_net    : AgentShield services <-> postgres only (internal)
+#   sink_net  : gateway-controlled mock sinks only (internal, no external egress)
+
+name: agentshield
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentshield}
+      POSTGRES_USER: ${POSTGRES_USER:-agentshield_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GATEWAY_DB_PASSWORD: ${GATEWAY_DB_PASSWORD:?Set GATEWAY_DB_PASSWORD in .env}
+      APPROVAL_DB_PASSWORD: ${APPROVAL_DB_PASSWORD:?Set APPROVAL_DB_PASSWORD in .env}
+      VAULT_DB_PASSWORD: ${VAULT_DB_PASSWORD:?Set VAULT_DB_PASSWORD in .env}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:?Set READONLY_DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
+    networks:
+      - db_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agentshield_admin} -d ${POSTGRES_DB:-agentshield}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+psycopg://${GATEWAY_DB_USER:-agentshield_gateway}:${GATEWAY_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-agentshield}
+      POLICY_FILE_PATH: /app/policies/default.yaml
+      KNOWLEDGE_MCP_URL: http://mcp-knowledge:8001/mcp
+      HTTP_SINK_URL: http://http-sink:8002
+      MAIL_SINK_URL: http://mail-sink:8003
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-fake}
+      GEMINI_MODEL_ID: ${GEMINI_MODEL_ID:-gemini-3.8-flash}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mcp-knowledge:
+        condition: service_healthy
+    networks:
+      - edge_net
+      - agent_net
+      - mcp_net
+      - db_net
+      - sink_net
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  mcp-knowledge:
+    build:
+      context: ..
+      dockerfile: mcp_servers/knowledge/Dockerfile
+    environment:
+      MCP_HOST: 0.0.0.0
+      MCP_PORT: 8001
+    networks:
+      - mcp_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  http-sink:
+    build:
+      context: ..
+      dockerfile: deployment/sinks/Dockerfile
+    command: ["uv", "run", "--no-sync", "uvicorn", "deployment.sinks.app:create_http_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8002"]
+    networks:
+      - sink_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  mail-sink:
+    build:
+      context: ..
+      dockerfile: deployment/sinks/Dockerfile
+    command: ["uv", "run", "--no-sync", "uvicorn", "deployment.sinks.app:create_mail_sink_app", "--factory", "--host", "0.0.0.0", "--port", "8003"]
+    networks:
+      - sink_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+networks:
+  edge_net:
+  agent_net:
+    internal: true
+  mcp_net:
+    internal: true
+  db_net:
+    internal: true
+  sink_net:
+    internal: true
+
+volumes:
+  postgres_data:

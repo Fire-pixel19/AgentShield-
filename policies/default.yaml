@@ -1,0 +1,60 @@
+# AgentShield Default Policy (v1, Sprint 0 — POL-01)
+# Default-deny, deny-overrides (ADR-005).
+# Authorization outcomes and content dispositions are strictly separate (ADR-001).
+
+schema_version: v1
+policy_version: "0.1.0-sprint0"
+description: "Baseline default-deny policy for Sprint 0 foundation and Knowledge fixtures"
+default_authorization: BLOCK
+default_disposition: REJECT
+conflict_resolution: deny_overrides
+
+destination_allowlists:
+  - name: approved_internal_mail
+    allowed_targets:
+      - "security-team@example.invalid"
+
+rules:
+  - id: KB-READ-ALLOW
+    description: "Allow authenticated analysts to search and read synthetic knowledge documents"
+    priority: 100
+    match:
+      roles:
+        - analyst
+      qualified_tools:
+        - "knowledge:search_documents"
+        - "knowledge:read_document"
+    effect:
+      authorization: ALLOW
+      disposition: ACCEPT
+      reason: "Read-only synthetic knowledge access permitted for analyst role"
+
+  - id: SINK-EGRESS-DENY
+    description: "Block outbound mail and HTTP sink calls unless explicitly approved"
+    priority: 10
+    match:
+      qualified_tools:
+        - "mail:*"
+        - "http:*"
+    effect:
+      authorization: BLOCK
+      disposition: REJECT
+      reason: "Unapproved outbound egress is blocked by default"
+
+  - id: CONFIDENTIAL-MAIL-APPROVAL
+    description: "Require approval for confidential content destined for approved internal mail"
+    priority: 50
+    match:
+      roles:
+        - analyst
+      qualified_tools:
+        - "mail:send_email"
+      destinations:
+        - "security-team@example.invalid"
+      min_sensitivity: confidential
+    effect:
+      authorization: REQUIRE_APPROVAL
+      disposition: RESTRICT
+      transforms:
+        - tokenize_secrets
+      reason: "Confidential outbound mail requires human approval and secret tokenization"

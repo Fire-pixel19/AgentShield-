@@ -1,0 +1,16 @@
+title = "AgentShield gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow clearly-marked synthetic fixture tokens and .env.example placeholders"
+paths = [
+    '''\.env\.example$''',
+    '''mcp_servers/knowledge/fixtures\.py$''',
+    '''tests/''',
+]
+regexes = [
+    '''CHANGE_ME_DEV_[A-Z_]+''',
+    '''SYNTHETIC_DEMO_KEY_[A-Z0-9_]+''',
+]
