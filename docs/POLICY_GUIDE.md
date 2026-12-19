@@ -49,7 +49,12 @@ uv run python -m agentshield.policy.harness --policy policies/default.yaml --cas
 
 Pass `--dry-run` to mark evaluations as dry-run.
 
+## Sprint 4 Controls
+
+- **Plan Lock (`PLN-01`, `PLN-02`, `ADR-013`):** `derive_plan_boundary` locks the allowed capability set from the initial user request and role before untrusted content is retrieved. Out-of-plan calls return `BLOCK` (or `REQUIRE_APPROVAL` if configured).
+- **Confused-Deputy Guard (`CNF-01`):** `evaluate_effective_permission` enforces `user AND agent AND tool`.
+- **Resource Budgets (`BUD-01`):** `SessionBudgetTracker` enforces per-session limits on steps, tool calls, tokens, and wall time.
+
 ## Planned Extensions
 
-- `[Planned]` Information-flow `(label, destination, operation)` matrix (Sprint 3: `POL-04`)
-- `[Planned]` Plan-lock capability boundary and resource budgets (Sprint 4: `PLN-*`, `BUD-01`)
+- `[Planned]` End-to-end LangGraph & Model Security Proxy integration (Sprint 5)
