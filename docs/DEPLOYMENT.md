@@ -25,6 +25,16 @@ docker compose --env-file .env -f deployment/docker-compose.yml up -d --build
 
 Run migrations against PostgreSQL on `db_net`, then verify `/health` at `http://127.0.0.1:8000/health`.
 
+## Container Hardening Audit (`HRD-01`)
+
+Run the automated Compose hardening audit:
+
+```bash
+uv run python deployment/audit_compose.py
+```
+
+Verifies: `internal: true` on `agent_net`, `mcp_net`, `db_net`, and `sink_net`; no `docker.sock` mount; CPU/memory resource limits on all services; `read_only: true`, `cap_drop: [ALL]`, and `no-new-privileges:true` on all app containers.
+
 ### Key Environment Variables
 
 See [.env.example](../.env.example): `POSTGRES_*`, `GATEWAY_DB_*`, `APPROVAL_DB_*`, `VAULT_DB_*`, `READONLY_DB_*`, `MODEL_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL_ID`.
